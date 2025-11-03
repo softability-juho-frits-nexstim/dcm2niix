@@ -5,7 +5,6 @@
 #define chdir _chrdir
 #include "io.h"
 // #include <math.h>
-#define MiniZ
 #else
 #include <unistd.h>
 #ifdef myDisableMiniZ
@@ -2912,55 +2911,6 @@ int *nii_saveDTI(char pathoutname[], int nConvert, struct TDCMsort dcmSort[], st
 
 #ifdef USING_DCM2NIIXFSWRAPPER
 	  //  make adjustments for MGH bvecs output
-	for (int i = 0; i < (numDti); i++) {
-		if (sliceDir < 0) {
-			// at this point, bvecs output is calculated as not isFlipY, assuming isFlipZ, determinant is positive.
-			// So, bvecs first column is reversed for FSL.
-			// MGH conversion: not isFlipY, slice direction not flipped, determinant is negative,
-			// 1. we need to reverse bvecs column 1 back,
-			// 2. also need to reverse bvecs column 3
-
-			float tmp = vx[i].V[1];
-			vx[i].V[1] = -vx[i].V[1];
-			if (getenv("DCM2NIIXFSWRAPPER_DEBUG") != NULL && strcmp(getenv("DCM2NIIXFSWRAPPER_DEBUG"), "yes") == 0) {
-				if (i < 6)
-					printf("nii_saveDTI() (BVECS_DEBUG) (mgh adj. sliceDir < 0) flip bvecs sign column 1: %f => %f\n", tmp, vx[i].V[1]);
-			}
-
-			if (fabs(vx[i].V[3]) > FLT_EPSILON) {
-				tmp = vx[i].V[3];
-				vx[i].V[3] = -vx[i].V[3];
-				if (getenv("DCM2NIIXFSWRAPPER_DEBUG") != NULL && strcmp(getenv("DCM2NIIXFSWRAPPER_DEBUG"), "yes") == 0) {
-					if (i < 6)
-						printf("nii_saveDTI() (BVECS_DEBUG) (mgh adj. sliceDir < 0) flip bvecs sign column 3: %f => %f\n", tmp, vx[i].V[3]);
-				}
-			}
-		} else if (abs(sliceDir) == kSliceOrientMosaicNegativeDeterminant) {
-			// swap signs for every column
-			for (int j = 1; j < 4; j++) {
-				if (fabs(vx[i].V[j]) > FLT_EPSILON) {
-					float tmp = vx[i].V[j];
-					vx[i].V[j] = -vx[i].V[j];
-					if (getenv("DCM2NIIXFSWRAPPER_DEBUG") != NULL && strcmp(getenv("DCM2NIIXFSWRAPPER_DEBUG"), "yes") == 0) {
-						if (i < 6)
-							printf("nii_saveDTI() (BVECS_DEBUG) (mgh adj. abs(sliceDir) == kSliceOrientMosaicNegativeDeterminant) flip bvecs sign column j: %f => %f\n", tmp, vx[i].V[j]);
-					}
-				}
-			}
-		} else // sliceDir >= 0 && abs(sliceDir) != kSliceOrientMosaicNegativeDeterminant
-		{
-			// MGH conversion: not flip Y, image determinant is positive, bvecs first column is reversed for FSL.
-			// So, we need to flip bvecs first column.
-			if (fabs(vx[i].V[1]) > FLT_EPSILON) {
-				float tmp = vx[i].V[1];
-				vx[i].V[1] = -vx[i].V[1];
-				if (getenv("DCM2NIIXFSWRAPPER_DEBUG") != NULL && strcmp(getenv("DCM2NIIXFSWRAPPER_DEBUG"), "yes") == 0) {
-					if (i < 6)
-						printf("nii_saveDTI() (BVECS_DEBUG) (mgh adj. abs(sliceDir) != kSliceOrientMosaicNegativeDeterminant) flip bvecs sign column 1: %f => %f\n", tmp, vx[i].V[1]);
-				}
-			}
-		}
-	} // for each direction
 
 	mrifsStruct.numDti = numDti;
 	mrifsStruct.tdti = (TDTI *)malloc(numDti * sizeof(TDTI));
@@ -8553,9 +8503,11 @@ int saveDcm2NiiCore(int nConvert, struct TDCMsort dcmSort[], struct TDICOMdata d
 			return EXIT_SUCCESS;
 	}
 #else
-	double seriesNum = (double)dcmList[dcmSort[0].indx].seriesUidCrc;
-	if (!isSameDouble(opts.seriesNumber[0], seriesNum))
-		return EXIT_SUCCESS;
+	if (opts.numSeries > 0) {
+		double seriesNum = (double)dcmList[dcmSort[0].indx].seriesUidCrc;
+		if (!isSameDouble(opts.seriesNumber[0], seriesNum))
+			return EXIT_SUCCESS;
+	}
 #endif
 
 	if (opts.numSeries >= 0) // issue453
